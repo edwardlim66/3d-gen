@@ -102,6 +102,32 @@ function tankTop(g: GCtx, st: GarmentStyle): GPart[] {
 
 
 export const GARMENTS: GarmentDef[] = [
+  // ---------------- Shanhe ancient Chinese clothing
+  {
+    id: 'shanhe_cross_robe', label: 'Ancient Chinese cross-collar robe', slot: 'top',
+    patterns: ['linen', 'solid', 'silk'], color: '#b9a27a', color2: '#6b3028',
+    build: (g, st) => {
+      const tn = cm(3.2) / (g.body.L.neckY - g.body.L.hipY);
+      const body = shellPart(g, {
+        covers: (v) => (isTrunk(v) && v.t > 0.12) ||
+          (v.region === REGION.neck && v.t < 1 + tn) ||
+          (v.region === REGION.upperarm && v.t < 0.96) ||
+          (v.region === REGION.lowerarm && v.t < 0.82),
+        offset: (v) => cm(1.25) + (isTrunk(v) ? cm(0.45) * (1 - v.t) : cm(0.6)),
+        tile: 0.28, relax: 4,
+      }, cloth(g, 'Cross-collar robe', st, { roughness: 0.82 }));
+      const b = g.body;
+      const y = torsoY(b, 0.82);
+      const pts = points(b, (v) => isTrunk(v));
+      const collar = solidBand(pts, hplane(b, y), cm(2.1), cm(0.55), cm(1.8), { samples: 48, tileU: 0.12 });
+      return [...body, ...(collar ? [{ mesh: collar, material: cloth(g, 'Robe collar trim', { ...st, color: st.color2 }, { roughness: 0.8 }) }] : [])];
+    },
+  },
+  {
+    id: 'shanhe_robe_skirt', label: 'Ancient Chinese robe lower', slot: 'bottom',
+    patterns: ['linen', 'solid', 'silk'], color: '#b9a27a', color2: '#6b3028',
+    build: (g, st) => wrapper(g, st, 'long'),
+  },
   // ---------------- Tops
   {
     id: 'tank_top', label: 'Tank top', slot: 'top', patterns: ['solid', 'khaki', 'camo', 'tattered'], color: '#3f6b5a', color2: '#2a2a2a',
