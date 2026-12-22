@@ -63,6 +63,15 @@ def find_npm():
             "请先安装 Node.js 20 或更新版本：https://nodejs.org/\n"
             "安装后重新打开 Blender，再运行本脚本。"
         )
+    version = subprocess.run([node, "--version"], capture_output=True, text=True, check=False)
+    digits = version.stdout.strip().lstrip("v").split(".")
+    if not digits or not digits[0].isdigit() or int(digits[0]) < 20:
+        raise RuntimeError("本项目需要 Node.js 20 或更新版本。当前版本：" + version.stdout.strip())
+    if not shutil.which("git"):
+        raise RuntimeError(
+            "没有找到 Git。MakeHuman 基础数据需要通过 Git 下载。"
+            "请先安装：https://git-scm.com/downloads"
+        )
     return npm
 
 
