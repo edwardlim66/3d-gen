@@ -19,6 +19,7 @@ export const HAIRSTYLES = [
   { id: 'box_braids', name: 'Box braids' },
   { id: 'crop_taper', name: 'Crop with taper' },
   { id: 'waves', name: '360 waves' },
+  { id: 'shanhe_topknot', name: 'Ancient Chinese topknot' },
 ] as const;
 export type HairstyleId = (typeof HAIRSTYLES)[number]['id'];
 export const isProceduralHair = (id: string): id is HairstyleId => HAIRSTYLES.some((h) => h.id === id);
@@ -435,6 +436,37 @@ export function spikes(c: HeadCtx): PolyMesh | undefined {
       return [wx * k * (1 + 0.05 * Math.sin(ang * 3)), wl * k];
     }, 1 / 0.6, hit.v));
   }
+  return mergeAll(out);
+}
+
+/** Ancient Chinese tied-back topknot: a compact, swept-back crown knot with a short wrapped base. */
+export function shanheTopknot(c: HeadCtx): PolyMesh | undefined {
+  const h = headFrame(c);
+  const out: PolyMesh[] = [];
+  // A short swept-back bundle starts at the rear crown and rises into a restrained knot.
+  const samples = 9;
+  const path: V[] = [], ups: V[] = [];
+  for (let i = 0; i < samples; i++) {
+    const s = i / (samples - 1);
+    path.push([
+      0.015 * Math.sin(s * Math.PI),
+      h.crown - 0.08 * h.size + 0.43 * h.size * s,
+      h.centre[2] - 0.12 * h.size - 0.26 * h.size * s,
+    ]);
+    ups.push([1, 0, 0]);
+  }
+  out.push(tube(path, ups, 12, (s) => {
+    const r = h.size * (0.105 * (1 - 0.25 * s));
+    return [r, r * 0.82];
+  }, 1 / 0.5));
+  // A narrow binding ring at the base makes the tied section read as hair, not a spike.
+  const baseY = h.crown + 0.02 * h.size;
+  const ringPath: V[] = [];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ringPath.push([Math.cos(a) * 0.105 * h.size, baseY, h.centre[2] - 0.10 * h.size + Math.sin(a) * 0.105 * h.size]);
+  }
+  out.push(tube(ringPath, ringPath.map(() => [0, 1, 0] as V), 6, () => [0.025 * h.size, 0.025 * h.size], 1));
   return mergeAll(out);
 }
 
