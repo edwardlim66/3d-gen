@@ -34,6 +34,10 @@ def log(message):
 
 
 def run_command(command, cwd):
+    command = list(command)
+    # Windows npm is normally a .cmd shim; launch it through cmd.exe.
+    if os.name == "nt" and str(command[0]).lower().endswith((".cmd", ".bat")):
+        command = ["cmd.exe", "/c"] + command
     log("执行：" + " ".join(str(x) for x in command))
     result = subprocess.run(
         command,
