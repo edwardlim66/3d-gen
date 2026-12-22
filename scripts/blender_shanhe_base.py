@@ -6,15 +6,15 @@ Blender 4.2+ | Windows | 在 Blender 的 Scripting 工作区运行
 功能：
 1. 检查 Node.js 20+、npm、Git。
 2. 下载指定 GitHub 分支（ZIP），不覆盖已有项目。
-3. 安装 npm 依赖并准备 MakeHuman CC0 资源。
+3. 使用锁定依赖安装 npm 套件，并准备 MakeHuman CC0 资源（跳过无关视频和动作捕捉下载）。
 4. 使用指定预设生成 GLB。
 5. 检查 GLB 文件头、版本、长度和 JSON 内容。
 6. 导入全新的 Blender 场景，不清空或修改原场景。
 7. 检查人体网格和骨架，另存为新的 .blend 文件。
 8. 记录完整日志，出错时给出具体原因。
 
-注意：本脚本不会安装 Node.js 或 Git。MakeHuman 的 setup-assets
-脚本本身需要 Git，因此 Windows 必须安装 Git for Windows。
+注意：本脚本不会安装 Node.js 或 Git。Git 用于下载 MakeHuman 的基础人体数据；
+网站视频和 CMU 动作捕捉数据与基础身体导出无关，会自动跳过。
 """
 
 import bpy
@@ -70,7 +70,7 @@ def fail(message):
     raise RuntimeError(str(message))
 
 
-def run_command(command, cwd, timeout=7200):
+def run_command(command, cwd, timeout=7200, env=None):
     command = [str(x) for x in command]
 
     if os.name == "nt" and command[0].lower().endswith((".cmd", ".bat")):
@@ -88,7 +88,8 @@ def run_command(command, cwd, timeout=7200):
             encoding="utf-8",
             errors="replace",
             timeout=timeout,
-            check=False
+            check=False,
+            env=env
         )
     except subprocess.TimeoutExpired:
         fail("命令执行超时：" + subprocess.list2cmdline(command))
@@ -300,36 +301,59 @@ def install_dependencies(npm):
     package_file = PROJECT_DIR / "package.json"
     node_modules = PROJECT_DIR / "node_modules"
 
-    if not node_modules.is_dir() or not (node_modules / ".bin").exists():
-        log("首次安装 npm 依赖，可能需要几分钟。")
-        run_command(
-            [npm, "install", "--no-audit", "--no-fund"],
-            PROJECT_DIR,
-            timeout=3600
-        )
+    tsx_entry = node_modules / "tsx" / "dist" / "cli.mjs"
+    if not node_modules.is_dir() or not tsx_entry.is_file():
+        log("正在根据 package-lock.json 安装固定版本的 npm 依赖。")
+        lock_file = PROJECT_DIR / "package-lock.json"
+        if lock_file.is_file():
+            run_command(
+                [npm, "ci", "--no-audit", "--no-fund"],
+                PROJECT_DIR,
+                timeout=3600
+            )
+        else:
+            run_command(
+                [npm, "install", "--no-audit", "--no-fund"],
+                PROJECT_DIR,
+                timeout=3600
+            )
     else:
-        log("npm 依赖目录已存在，跳过重复安装。")
+        log("npm 依赖已安装，跳过重复安装。")
 
     if not node_modules.is_dir():
         fail("npm 安装结束后仍找不到 node_modules。")
 
 
 def assets_are_ready():
-    required = [
-        PROJECT_DIR / "vendor" / "mh" / "makehuman" / "data",
+    required_files = [
+        PROJECT_DIR / "vendor" / "mh" / "makehuman" / "data" / "3dobjs" / "base.obj",
+        PROJECT_DIR / "vendor" / "mh" / "makehuman" / "data" / "rigs" / "default.mhskel",
+        PROJECT_DIR / "vendor" / "mh" / "makehuman" / "data" / "rigs" / "default_weights.mhw",
+        PROJECT_DIR / "vendor" / "mh" / "makehuman" / "data" / "modifiers" / "modeling_sliders.json",
         PROJECT_DIR / "vendor" / "sys" / "skins",
-        PROJECT_DIR / "public" / "assets",
+        PROJECT_DIR / "vendor" / "sys" / "eyes" / "materials",
+        PROJECT_DIR / "vendor" / "sys" / "eyebrows",
+        PROJECT_DIR / "vendor" / "sys" / "eyelashes",
+        PROJECT_DIR / "vendor" / "sys" / "hair",
+        PROJECT_DIR / "vendor" / "sys" / "clothes",
+        PROJECT_DIR / "vendor" / "sys" / "teeth",
+        PROJECT_DIR / "vendor" / "sys" / "tongue",
+        PROJECT_DIR / "vendor" / "sys" / "proxymeshes",
+        PROJECT_DIR / "public" / "assets" / "base.pack",
+        PROJECT_DIR / "public" / "assets" / "targets.pack",
+        PROJECT_DIR / "public" / "assets" / "catalog.json",
     ]
-
-    for path in required:
-        if not path.is_dir():
+    for path in required_files:
+        if not path.exists():
             return False
-        try:
-            if not any(path.iterdir()):
+        if path.is_dir():
+            try:
+                if not any(path.iterdir()):
+                    return False
+            except Exception:
                 return False
-        except Exception:
+        elif path.stat().st_size == 0:
             return False
-
     return True
 
 
@@ -341,10 +365,14 @@ def prepare_assets(npm):
     log("正在下载 MakeHuman CC0 人体数据、材质和必要资源。")
     log("首次准备可能下载数百 MB，请保持网络连接。")
 
+    setup_env = os.environ.copy()
+    setup_env["ARA_SKIP_MEDIA"] = "1"
+    setup_env["SHANHE_SKIP_MOCAP"] = "1"
     run_command(
         [npm, "run", "setup-assets"],
         PROJECT_DIR,
-        timeout=14400
+        timeout=14400,
+        env=setup_env
     )
 
     if not assets_are_ready():
