@@ -196,6 +196,17 @@ export function yearsToAge(y: number): number {
 }
 
 export const PRESETS: Record<string, Partial<HumanParams>> = {
+  // Shanhe Watch: reusable unclothed adult male base body.
+  '山河守望·男性基础身体': {
+    gender: 1, age: 0.5, muscle: 0.52, weight: 0.48, height: 0.5, proportions: 0.84,
+    african: 0.02, asian: 0.94, caucasian: 0.04,
+    skin: 'auto', eyes: 'darkbrown', eyebrows: 'eyebrow001', eyelashes: 'eyelashes01',
+    hair: 'none', facialHair: 'none', earrings: 'none', hat: 'none',
+    outfit: 'none', top: 'none', jacket: 'none', bottom: 'none', underwear: false,
+    shoes: 'none', accessories: [],
+    rig: 'game', faceBones: true, faceShapes: false, speechShapes: false, animations: false,
+    expression: 'neutral', teeth: 'teeth_base', tongue: false,
+  },
   // Shanhe Watch: original ancient Chinese character presets.
   '山河守望·村民': {
     gender: 1, age: 0.48, muscle: 0.42, weight: 0.48, height: 0.5, proportions: 0.82,
