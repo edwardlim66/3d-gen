@@ -6,7 +6,7 @@ import type { AssetLibrary } from '../assets';
 import { compact, type PolyMesh } from '../geometry';
 import type { Material } from '../mesh';
 import { ageToYears, type HumanParams } from '../params';
-import { beardCards, boxBraids, browCards, buzzCards, cornrows, cropCards, cutFor, hairLayers, isProceduralHair, isShortCut, spikes, waveCards, type HeadCtx } from './hair';
+import { beardCards, boxBraids, browCards, buzzCards, cornrows, cropCards, cutFor, hairLayers, isProceduralHair, isShortCut, shanheTopknot, spikes, waveCards, type HeadCtx } from './hair';
 import { mouthShadeLayer } from './mouth';
 import { earringPearls, earrings, metalMaterial } from './jewelry';
 import { baseBody, paintOverlay, overlaySurface, type Layer } from './overlay';
@@ -149,7 +149,10 @@ export async function buildLooks(lib: AssetLibrary, i: LooksInput): Promise<Look
   const hairMat = (name: string, t: { map: string; normalMap?: string }, extra: Partial<Material> = {}): Material => ({
     name, color: hairColor, roughness: 0.55, metalness: 0, alpha: 'opaque', doubleSided: false, ...t, ...extra,
   });
-  if (proc === 'mohawk') {
+  if (proc === 'shanhe_topknot') {
+    const m = grown('shanhe_topknot', () => shanheTopknot(ctx));
+    if (m) out.hair.push([m, hairMat('Ancient Chinese topknot', tex(lib, 'gen_hair_card', hairCardTexture), { doubleSided: true, roughness: 0.65 })]);
+  } else if (proc === 'mohawk') {
     const m = grown('spikes', () => spikes(ctx));
     if (m) out.hair.push([m, hairMat('Hair spikes', tex(lib, 'gen_hair_spike', spikeTexture))]);
   } else if (proc === 'cornrows') {
