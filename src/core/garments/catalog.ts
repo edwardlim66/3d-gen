@@ -105,7 +105,7 @@ export const GARMENTS: GarmentDef[] = [
   // ---------------- Shanhe ancient Chinese clothing
   {
     id: 'shanhe_cross_robe', label: 'Ancient Chinese cross-collar robe', slot: 'top',
-    patterns: ['linen', 'solid', 'silk'], color: '#b9a27a', color2: '#6b3028',
+    patterns: ['linen', 'solid', 'satin'], color: '#b9a27a', color2: '#6b3028',
     build: (g, st) => {
       const tn = cm(3.2) / (g.body.L.neckY - g.body.L.hipY);
       const body = shellPart(g, {
@@ -125,7 +125,7 @@ export const GARMENTS: GarmentDef[] = [
   },
   {
     id: 'shanhe_robe_skirt', label: 'Ancient Chinese robe lower', slot: 'bottom',
-    patterns: ['linen', 'solid', 'silk'], color: '#b9a27a', color2: '#6b3028',
+    patterns: ['linen', 'solid', 'satin'], color: '#b9a27a', color2: '#6b3028',
     build: (g, st) => wrapper(g, st, 'long'),
   },
   // ---------------- Tops
