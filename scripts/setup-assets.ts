@@ -136,7 +136,11 @@ async function fetchMocap() {
 fetchMakeHumanData();
 await fetchSystemAssets();
 await fetchExtraAssets();
-await fetchMocap();
+if (process.env.SHANHE_SKIP_MOCAP === '1') {
+  log('Motion capture: skipped (not needed for the Shanhe base-body export; baked clips are already in source)');
+} else {
+  await fetchMocap();
+}
 log('building public/assets…');
 await import('./build-assets');
 log('building the web copy for the library…');
