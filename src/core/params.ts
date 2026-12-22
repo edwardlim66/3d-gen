@@ -196,6 +196,37 @@ export function yearsToAge(y: number): number {
 }
 
 export const PRESETS: Record<string, Partial<HumanParams>> = {
+  // Shanhe Watch: original ancient Chinese character presets.
+  '山河守望·村民': {
+    gender: 1, age: 0.48, muscle: 0.42, weight: 0.48, height: 0.5, proportions: 0.82,
+    african: 0.02, asian: 0.94, caucasian: 0.04, eyes: 'darkbrown', eyebrows: 'eyebrow001',
+    hair: 'shanhe_topknot', hairColor: '#17120f', hairTint: '#17120f', facialHair: 'none',
+    outfit: 'none', top: 'shanhe_cross_robe', bottom: 'shanhe_robe_skirt', shoes: 'none',
+    garmentStyles: {
+      shanhe_cross_robe: { pattern: 'linen', color: '#b9a27a', color2: '#704334' },
+      shanhe_robe_skirt: { pattern: 'linen', color: '#b9a27a', color2: '#704334' },
+    },
+  },
+  '山河守望·士兵': {
+    gender: 1, age: 0.46, muscle: 0.72, weight: 0.48, height: 0.54, proportions: 0.82,
+    african: 0.02, asian: 0.94, caucasian: 0.04, eyes: 'darkbrown', eyebrows: 'eyebrow001',
+    hair: 'shanhe_topknot', hairColor: '#17120f', hairTint: '#17120f', facialHair: 'stubble',
+    outfit: 'none', top: 'shanhe_cross_robe', bottom: 'shanhe_robe_skirt', shoes: 'none',
+    garmentStyles: {
+      shanhe_cross_robe: { pattern: 'solid', color: '#53634a', color2: '#382c22' },
+      shanhe_robe_skirt: { pattern: 'solid', color: '#53634a', color2: '#382c22' },
+    },
+  },
+  '山河守望·村长': {
+    gender: 1, age: 0.58, muscle: 0.58, weight: 0.46, height: 0.56, proportions: 0.88,
+    african: 0.02, asian: 0.94, caucasian: 0.04, eyes: 'darkbrown', eyebrows: 'eyebrow001',
+    hair: 'shanhe_topknot', hairColor: '#17120f', hairTint: '#17120f', facialHair: 'none',
+    outfit: 'none', top: 'shanhe_cross_robe', bottom: 'shanhe_robe_skirt', shoes: 'none',
+    garmentStyles: {
+      shanhe_cross_robe: { pattern: 'silk', color: '#344b55', color2: '#c39a52' },
+      shanhe_robe_skirt: { pattern: 'silk', color: '#344b55', color2: '#c39a52' },
+    },
+  },
   // Newest characters first.
   'The Resort Guest': {
     gender: 1, age: 0.53, muscle: 0.48, weight: 0.48, height: 0.59,
