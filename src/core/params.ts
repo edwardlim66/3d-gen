@@ -223,8 +223,8 @@ export const PRESETS: Record<string, Partial<HumanParams>> = {
     hair: 'shanhe_topknot', hairColor: '#17120f', hairTint: '#17120f', facialHair: 'none',
     outfit: 'none', top: 'shanhe_cross_robe', bottom: 'shanhe_robe_skirt', shoes: 'none',
     garmentStyles: {
-      shanhe_cross_robe: { pattern: 'silk', color: '#344b55', color2: '#c39a52' },
-      shanhe_robe_skirt: { pattern: 'silk', color: '#344b55', color2: '#c39a52' },
+      shanhe_cross_robe: { pattern: 'satin', color: '#344b55', color2: '#c39a52' },
+      shanhe_robe_skirt: { pattern: 'satin', color: '#344b55', color2: '#c39a52' },
     },
   },
   // Newest characters first.
