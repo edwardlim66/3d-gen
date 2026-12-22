@@ -1,218 +1,167 @@
 """
 《山河守望》男性基础身体生成器
-在 Blender > Scripting > Open 中打开本文件，然后 Run Script。
-
-工作方式：
-1. 自动下载本分支的 3d-gen 开源项目（仅第一次）。
-2. 使用项目原有 MakeHuman CC0 身体数据和生成器，生成男性基础身体 GLB。
-3. 自动导入 Blender，保留原项目的真实人体拓扑、材质和骨架。
-4. 保存 .blend 到用户 Documents/ShanheBaseMale。
-
-要求：Windows / macOS / Linux，已安装 Node.js 20+，Blender 4.2+，可联网。
-首次运行需要下载依赖和 MakeHuman CC0 数据（约数百 MB），之后会复用。
+Blender 4.2+，在 Scripting 工作区运行。
+不会删除当前场景；会新建独立场景并另存为独立 .blend。
 """
-
-import bpy
-import os
-import sys
-import shutil
-import zipfile
-import urllib.request
-import subprocess
+import bpy, os, shutil, zipfile, urllib.request, subprocess
 from pathlib import Path
 
 REPO_ZIP = "https://github.com/edwardlim66/3d-gen/archive/refs/heads/shanhe-ancient-china.zip"
-WORK_DIR = Path.home() / "Documents" / "ShanheBaseMale"
-PROJECT_DIR = WORK_DIR / "3d-gen-shanhe-ancient-china"
-EXPORT_DIR = PROJECT_DIR / "out" / "shanhe_base"
-GLB_FILE = EXPORT_DIR / "shanhe-male-base.glb"
-PRESET_NAME = "山河守望·男性基础身体"
+WORK = Path.home() / "Documents" / "ShanheBaseMale"
+PROJECT = WORK / "3d-gen-shanhe-ancient-china"
+EXPORT = PROJECT / "out" / "shanhe_base"
+PRESET = "山河守望·男性基础身体"
+OUTPUT = WORK / "shanhe_male_base_v1.blend"
 
+def log(s):
+    print("[SHANHE] " + str(s))
 
-def log(message):
-    print("[SHANHE BLENDER] " + str(message))
+def run(cmd, cwd, timeout=7200):
+    cmd = [str(x) for x in cmd]
+    if os.name == "nt" and cmd[0].lower().endswith((".cmd", ".bat")):
+        cmd = ["cmd.exe", "/c"] + cmd
+    log("执行：" + " ".join(cmd))
+    r = subprocess.run(cmd, cwd=str(cwd), check=False, timeout=timeout)
+    if r.returncode:
+        raise RuntimeError("命令失败，退出码 {}：{}".format(r.returncode, " ".join(cmd)))
 
-
-def run_command(command, cwd):
-    command = list(command)
-    # Windows npm is normally a .cmd shim; launch it through cmd.exe.
-    if os.name == "nt" and str(command[0]).lower().endswith((".cmd", ".bat")):
-        command = ["cmd.exe", "/c"] + command
-    log("执行：" + " ".join(str(x) for x in command))
-    result = subprocess.run(
-        command,
-        cwd=str(cwd),
-        check=False,
-        stdout=None,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-    if result.returncode != 0:
-        raise RuntimeError(
-            "命令执行失败（退出码 " + str(result.returncode) + "）："
-            + " ".join(str(x) for x in command)
-        )
-
-
-def find_npm():
-    npm = shutil.which("npm") or shutil.which("npm.cmd")
-    node = shutil.which("node")
+def tools():
+    npm, node = shutil.which("npm") or shutil.which("npm.cmd"), shutil.which("node")
     if not npm or not node:
-        raise RuntimeError(
-            "没有找到 Node.js / npm。\n"
-            "请先安装 Node.js 20 或更新版本：https://nodejs.org/\n"
-            "安装后重新打开 Blender，再运行本脚本。"
-        )
-    version = subprocess.run([node, "--version"], capture_output=True, text=True, check=False)
-    digits = version.stdout.strip().lstrip("v").split(".")
-    if not digits or not digits[0].isdigit() or int(digits[0]) < 20:
-        raise RuntimeError("本项目需要 Node.js 20 或更新版本。当前版本：" + version.stdout.strip())
+        raise RuntimeError("请先安装 Node.js 20+：https://nodejs.org/")
+    v = subprocess.run([node, "--version"], capture_output=True, text=True).stdout.strip()
+    try:
+        major = int(v.lstrip("v").split(".")[0])
+    except Exception:
+        major = 0
+    if major < 20:
+        raise RuntimeError("需要 Node.js 20+，当前：" + v)
     if not shutil.which("git"):
-        raise RuntimeError(
-            "没有找到 Git。MakeHuman 基础数据需要通过 Git 下载。"
-            "请先安装：https://git-scm.com/downloads"
-        )
+        raise RuntimeError("请先安装 Git：https://git-scm.com/downloads")
     return npm
 
-
 def get_project():
-    WORK_DIR.mkdir(parents=True, exist_ok=True)
-
-    if (PROJECT_DIR / "package.json").exists():
-        log("找到已有项目，复用本地文件。")
+    WORK.mkdir(parents=True, exist_ok=True)
+    if (PROJECT / "package.json").is_file():
+        log("复用本地项目。")
         return
+    z, tmp = WORK / "shanhe-source.zip", WORK / "_extract"
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    log("下载 GitHub 分支……")
+    req = urllib.request.Request(REPO_ZIP, headers={"User-Agent":"Shanhe-Blender-Builder"})
+    with urllib.request.urlopen(req, timeout=180) as response, open(z, "wb") as out:
+        shutil.copyfileobj(response, out)
+    if not zipfile.is_zipfile(z):
+        raise RuntimeError("下载的 ZIP 文件无效。")
+    tmp.mkdir(parents=True)
+    with zipfile.ZipFile(z) as archive:
+        root = tmp.resolve()
+        for item in archive.infolist():
+            dest = (tmp / item.filename).resolve()
+            if dest != root and root not in dest.parents:
+                raise RuntimeError("ZIP 含不安全路径，停止解压。")
+        archive.extractall(tmp)
+    found = next((p for p in tmp.iterdir() if p.is_dir() and (p/"package.json").is_file()), None)
+    if found is None:
+        raise RuntimeError("解压后找不到 package.json。")
+    if PROJECT.exists():
+        shutil.rmtree(PROJECT)
+    found.rename(PROJECT)
+    shutil.rmtree(tmp, ignore_errors=True)
+    z.unlink(missing_ok=True)
 
-    zip_path = WORK_DIR / "shanhe-source.zip"
-    log("首次运行：正在下载 GitHub 分支代码……")
-    urllib.request.urlretrieve(REPO_ZIP, str(zip_path))
+def prepare(npm):
+    if not (PROJECT/"node_modules").is_dir():
+        log("安装 npm 依赖……")
+        run([npm, "install", "--no-audit", "--no-fund"], PROJECT)
+    required = [
+        PROJECT/"vendor"/"mh"/"makehuman"/"data",
+        PROJECT/"vendor"/"sys"/"skins",
+        PROJECT/"public"/"assets",
+    ]
+    if not all(p.is_dir() for p in required):
+        log("下载并准备 MakeHuman 人体与材质资源……")
+        run([npm, "run", "setup-assets"], PROJECT)
+    if not all(p.is_dir() for p in required):
+        raise RuntimeError("MakeHuman 资源准备不完整。")
 
-    log("正在解压项目……")
-    with zipfile.ZipFile(str(zip_path), "r") as archive:
-        archive.extractall(str(WORK_DIR))
+def export(npm):
+    EXPORT.mkdir(parents=True, exist_ok=True)
+    before = {str(p):p.stat().st_mtime_ns for p in EXPORT.glob("*.glb")}
+    log("生成男性基础身体……")
+    run([npm, "run", "export", "--", "--preset", PRESET,
+         "--detail", "high", "--formats", "glb", "--out", str(EXPORT)], PROJECT)
+    files = list(EXPORT.glob("*.glb"))
+    changed = [p for p in files if str(p) not in before or p.stat().st_mtime_ns != before[str(p)]]
+    if changed:
+        files = changed
+    if not files:
+        raise RuntimeError("导出完成但没有找到 GLB：" + str(EXPORT))
+    result = max(files, key=lambda p:p.stat().st_mtime_ns)
+    if result.stat().st_size < 1024:
+        raise RuntimeError("GLB 文件异常过小，停止导入。")
+    log("GLB：" + str(result))
+    return result
 
-    extracted = WORK_DIR / "3d-gen-shanhe-ancient-china"
-    if not (extracted / "package.json").exists():
-        # GitHub archive directory names may change; locate package.json.
-        candidates = list(WORK_DIR.glob("3d-gen-*"))
-        extracted = next(
-            (p for p in candidates if (p / "package.json").exists()),
-            None
-        )
-    if extracted is None or not (extracted / "package.json").exists():
-        raise RuntimeError("下载完成，但找不到项目 package.json。")
-    if extracted != PROJECT_DIR:
-        if PROJECT_DIR.exists():
-            shutil.rmtree(str(PROJECT_DIR))
-        extracted.rename(PROJECT_DIR)
-
-    try:
-        zip_path.unlink()
-    except OSError:
-        pass
-
-
-def prepare_generator(npm):
-    if not (PROJECT_DIR / "node_modules").exists():
-        log("安装生成器依赖，首次运行需要一些时间……")
-        run_command([npm, "install", "--no-audit", "--no-fund"], PROJECT_DIR)
-
-    mh_data = PROJECT_DIR / "vendor" / "mh" / "makehuman" / "data"
-    system_skins = PROJECT_DIR / "vendor" / "sys" / "skins"
-    built_assets = PROJECT_DIR / "public" / "assets"
-
-    if not mh_data.exists() or not system_skins.exists() or not built_assets.exists():
-        log("下载 MakeHuman CC0 人体、形态目标和材质资源……")
-        run_command([npm, "run", "setup-assets"], PROJECT_DIR)
-
-
-def export_base(npm):
-    EXPORT_DIR.mkdir(parents=True, exist_ok=True)
-    log("正在生成《山河守望》男性基础身体……")
-    run_command([
-        npm, "run", "export", "--",
-        "--preset", PRESET_NAME,
-        "--detail", "high",
-        "--formats", "glb",
-        "--out", str(EXPORT_DIR),
-    ], PROJECT_DIR)
-
-    if not GLB_FILE.exists():
-        # The exporter names files from the preset's name. Find its GLB safely.
-        matches = list(EXPORT_DIR.glob("*.glb"))
-        if not matches:
-            raise RuntimeError("生成器没有输出 GLB 文件。")
-        return matches[0]
-    return GLB_FILE
-
-
-def clear_scene():
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.object.delete(use_global=False)
-
-
-def import_character(glb_path):
-    log("正在把真实人体模型导入 Blender……")
-    clear_scene()
-    bpy.ops.import_scene.gltf(filepath=str(glb_path))
-
-    imported = list(bpy.context.scene.objects)
-    meshes = [o for o in imported if o.type == "MESH"]
-    armatures = [o for o in imported if o.type == "ARMATURE"]
-
+def import_model(path):
+    if bpy.context.window is None:
+        raise RuntimeError("请在 Blender 图形界面的 Scripting 工作区运行。")
+    name = "SHANHE_MALE_BASE"
+    if bpy.data.scenes.get(name):
+        i = 2
+        while bpy.data.scenes.get(name+"_"+str(i)):
+            i += 1
+        name += "_" + str(i)
+    scene = bpy.data.scenes.new(name)
+    bpy.context.window.scene = scene
+    log("导入 GLB 到新场景……")
+    bpy.ops.import_scene.gltf(filepath=str(path))
+    objects = list(scene.objects)
+    meshes = [o for o in objects if o.type == "MESH"]
+    rigs = [o for o in objects if o.type == "ARMATURE"]
     if not meshes:
-        raise RuntimeError("GLB 已导入，但没有找到人体网格。")
-
-    # Keep the original mesh, materials, skin weights and armature intact.
-    root = bpy.data.collections.get("SHANHE_MALE_BASE")
-    if root is None:
-        root = bpy.data.collections.new("SHANHE_MALE_BASE")
-        bpy.context.scene.collection.children.link(root)
-
-    for obj in imported:
-        for collection in list(obj.users_collection):
-            collection.objects.unlink(obj)
-        root.objects.link(obj)
-
-    for obj in meshes:
-        obj.name = "SHANHE_BaseBody_" + obj.name
-        for polygon in obj.data.polygons:
-            polygon.use_smooth = True
-
-    for obj in armatures:
-        obj.name = "SHANHE_BaseRig"
-
+        raise RuntimeError("GLB 导入后没有人体网格。")
+    collection = bpy.data.collections.new("SHANHE_MALE_BASE_ASSETS")
+    scene.collection.children.link(collection)
+    for obj in objects:
+        for old in list(obj.users_collection):
+            old.objects.unlink(obj)
+        collection.objects.link(obj)
+    for i, obj in enumerate(meshes, 1):
+        obj.name = "SHANHE_BaseBody_{:02d}".format(i)
+        for face in obj.data.polygons:
+            face.use_smooth = True
+    for i, obj in enumerate(rigs, 1):
+        obj.name = "SHANHE_BaseRig_{:02d}".format(i)
     bpy.ops.object.select_all(action="DESELECT")
-    active = meshes[0]
-    active.select_set(True)
-    bpy.context.view_layer.objects.active = active
-
-    log("网格数量：" + str(len(meshes)))
-    log("骨架数量：" + str(len(armatures)))
-    log("总顶点数：" + str(sum(len(o.data.vertices) for o in meshes)))
-    log("总面数：" + str(sum(len(o.data.polygons) for o in meshes)))
-
-
-def save_blend():
-    output = WORK_DIR / "shanhe_male_base_v1.blend"
-    bpy.ops.wm.save_as_mainfile(filepath=str(output))
-    log("完成！Blender 文件：" + str(output))
-    log("以后所有男性角色都从这份基础身体继续制作。")
-
+    meshes[0].select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    vertices = sum(len(o.data.vertices) for o in meshes)
+    faces = sum(len(o.data.polygons) for o in meshes)
+    log("网格 {} 个，骨架 {} 个，顶点 {}，面 {}".format(len(meshes),len(rigs),vertices,faces))
+    if vertices < 1000:
+        raise RuntimeError("网格顶点数异常，可能未生成真实人体。")
+    if not rigs:
+        log("警告：未检测到骨架。")
 
 def main():
-    log("开始构建。")
-    WORK_DIR.mkdir(parents=True, exist_ok=True)
-    npm = find_npm()
+    log("开始。当前场景不会被清空。")
+    if bpy.app.version < (4,2,0):
+        raise RuntimeError("需要 Blender 4.2 或更新版本。")
+    WORK.mkdir(parents=True, exist_ok=True)
+    npm = tools()
     get_project()
-    prepare_generator(npm)
-    glb_path = export_base(npm)
-    import_character(glb_path)
-    save_blend()
-    log("全部完成。")
-
+    prepare(npm)
+    model = export(npm)
+    import_model(model)
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT), check_existing=False)
+    if not OUTPUT.is_file():
+        raise RuntimeError("保存 .blend 失败。")
+    log("完成：" + str(OUTPUT))
 
 try:
     main()
-except Exception as exc:
-    log("失败：" + str(exc))
+except Exception as e:
+    log("失败：" + str(e))
     raise
