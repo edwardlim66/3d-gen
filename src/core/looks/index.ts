@@ -106,15 +106,19 @@ export async function buildLooks(lib: AssetLibrary, i: LooksInput): Promise<Look
   const beardColor = p.beardColor ?? '#241a13';
   const proc = isProceduralHair(p.hair) ? p.hair : '';
   const cut = isShortCut(p.hair) ? cutFor(p.hair, p.hairSides, p.hairline) : undefined;
+  // The ancient topknot is an accessory to a full scalp hairstyle, not a bare scalp.
+  // Give it a full-coverage crop base so the head is never left looking bald.
+  const scalpStyle = proc === 'shanhe_topknot' ? 'crop_taper' : proc;
+  const scalpCut = proc === 'shanhe_topknot' ? cutFor('crop_taper', 'full', p.hairline ?? 'natural') : cut;
 
   // --- Skin overlay ---
   // Makeup's shades follow the skin: deeper with more African in the mix (adults only).
   const makeup = adult ? +(p.makeup ?? 0).toFixed(2) : 0, eth = p.african + p.asian + p.caucasian || 1, depth = +Math.min(1, (p.african / eth) * 1.1).toFixed(2);
   const made = makeupLayer(base, makeup, depth, p.lipstick ?? 'auto', p.eyeMakeup ?? 'soft'), shaved = p.browShave === 'shaved' ? browStubbleLayer(base, p.beardColor ?? '#241a13') : undefined;
-  const layers: Layer[] = [mouthShadeLayer(base), ...(shaved ? [shaved] : []), ...(made ? [made] : []), ...hairLayers(proc, facial, hairColor, beardColor, cut), ...tattooLayers(base, tattoos, p.tattooInk ?? '#1c2128')];
+  const layers: Layer[] = [mouthShadeLayer(base), ...(shaved ? [shaved] : []), ...(made ? [made] : []), ...hairLayers(scalpStyle, facial, hairColor, beardColor, scalpCut), ...tattooLayers(base, tattoos, p.tattooInk ?? '#1c2128')];
   if (layers.length) {
     const size = i.low ? 1024 : 2048;
-    const key = `look_${hashKey(JSON.stringify([tattoos, p.tattooInk, proc, cut && cut.sides !== 'full' || cut?.line === 'straight' ? cut : 0, facial, hairColor, beardColor, size, makeup ? [makeup, depth, p.lipstick ?? 'auto', p.eyeMakeup ?? 'soft'] : 0, shaved ? p.beardColor : 0]))}`;
+    const key = `look_${hashKey(JSON.stringify([tattoos, p.tattooInk, proc, scalpCut && (scalpCut.sides !== 'full' || scalpCut.line === 'straight') ? scalpCut : 0, facial, hairColor, beardColor, size, makeup ? [makeup, depth, p.lipstick ?? 'auto', p.eyeMakeup ?? 'soft'] : 0, shaved ? p.beardColor : 0]))}`;
     const map = `${key}.png`;
     let cache = paintedFaces.get(lib);
     if (!cache) paintedFaces.set(lib, (cache = new Map()));
@@ -150,6 +154,9 @@ export async function buildLooks(lib: AssetLibrary, i: LooksInput): Promise<Look
     name, color: hairColor, roughness: 0.55, metalness: 0, alpha: 'opaque', doubleSided: false, ...t, ...extra,
   });
   if (proc === 'shanhe_topknot') {
+    // First add textured hair over the whole scalp, then the tied crown knot.
+    const baseHair = grown('shanhe_topknot:base', () => cropCards(ctx, cutFor('crop_taper', 'full', p.hairline ?? 'natural')));
+    if (baseHair) out.hair.push([baseHair, hairMat('Ancient Chinese swept-back base hair', tex(lib, 'gen_hair_card', hairCardTexture), { alpha: 'mask', doubleSided: true, roughness: 0.72 })]);
     const m = grown('shanhe_topknot', () => shanheTopknot(ctx));
     if (m) out.hair.push([m, hairMat('Ancient Chinese topknot', tex(lib, 'gen_hair_card', hairCardTexture), { doubleSided: true, roughness: 0.65 })]);
   } else if (proc === 'mohawk') {
